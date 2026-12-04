@@ -57,6 +57,7 @@ export function FixturesScreen({ matches, results }) {
 }
 
 export function StandingsScreen({ standings, matches, results, admin = false, children }) {
+  const TeamLabel = admin ? 'span' : 'a';
   const played = matches.filter(match => match.round === 'league' && isFinal(results[match.id])).length;
   const cutoff = standings[3].rank;
   const clearCutoff = standings.filter(row => row.rank <= cutoff).length === 4;
@@ -69,7 +70,12 @@ export function StandingsScreen({ standings, matches, results, admin = false, ch
         const qualified = results._semiDraw ? results._semiDraw.includes(row.id) : played === 7 && (row.rank < cutoff || (clearCutoff && row.rank === cutoff));
         return <tr key={row.id} className={qualified ? 'qualified' : ''}>
           <td>{played || row.deducted ? row.rank : '–'}</td>
-          <th scope="row">{admin ? team.short : <a href={`#teams/${team.id}`}>{team.short}</a>}{qualified && <small>Qualified</small>}</th>
+          <th scope="row">
+            <TeamLabel className="standings-team" href={admin ? undefined : `#teams/${team.id}`}>
+              <TeamMark team={team} />
+              <span>{team.short}{qualified && <small>Qualified</small>}</span>
+            </TeamLabel>
+          </th>
           <td>{row.played}</td><td>{row.scored}–{row.conceded}</td><td>{row.difference > 0 ? '+' : ''}{row.difference}</td><td><strong>{row.points}</strong></td>
         </tr>;
       })}</tbody>

@@ -88,11 +88,11 @@ html { scroll-behavior: auto; }
 .standings-table thead { background: #e8eee6; color: #495f4f; font-size: 11px; }
 .standings-table tbody tr + tr { border-top: 1px solid #e8ede7; }
 .standings-table th:nth-child(2) { text-align: left; }
-.standings-table th a { display: flex; align-items: center; min-height: 44px; }
+.standings-team { display: flex; align-items: center; gap: 7px; min-height: 44px; }
+.standings-team .club-mark { width: 26px; height: 28px; }
 .standings-table tbody th { padding-block: 0; }
 .standings-table td:last-child { font-size: 15px; }
 .standings-table .qualified { background: #f1f7ed; }
-.standings-table .qualified th a { min-height: 24px; }
 .standings-table small { display: block; color: #32683d; font-size: 10px; }
 .table-note, .notice, .bracket-status { color: #506656; font-size: 13px; line-height: 1.55; }
 .notice, .bracket-status { padding: 12px 15px; border-radius: 10px; background: #e8eee3; margin-bottom: 18px; }
