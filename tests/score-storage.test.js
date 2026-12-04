@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import test from 'node:test';
 import resultsHandler from '../api/results.js';
 import { sessionCookie } from '../src/blob-api.js';
-import { competitionId } from '../src/tournament.js';
+import { competitionId, deriveTournament, isFinal, winnerOf } from '../src/tournament.js';
 
 // Exercise the installed Blob SDK with a loopback store, including its real error classes.
 async function localStore(t, { initial, onPut }) {
@@ -58,12 +58,12 @@ async function localStore(t, { initial, onPut }) {
 }
 
 const score = { home: 2, away: 1, homeId: 'vampires', awayId: 'alpha', status: 'final', penaltyHome: null, penaltyAway: null, penaltyWinner: null };
-async function save() {
+async function save(payload = { ...score, matchId: 'league-1' }) {
   const headers = { cookie: sessionCookie({ headers: {} }).split(';')[0] };
   const res = {
     setHeader() {}, status(code) { this.code = code; return this; }, json(data) { this.body = data; }
   };
-  await resultsHandler({ method: 'POST', headers, body: { ...score, matchId: 'league-1', competitionId, previous: null } }, res);
+  await resultsHandler({ method: 'POST', headers, body: { previous: null, ...payload, competitionId } }, res);
   return res;
 }
 
@@ -111,4 +111,29 @@ test('permission failures give an actionable error without retrying', async t =>
   assert.equal(response.code, 503);
   assert.equal(response.body.code, 'storage_access');
   assert.equal(state.writes.length, 1);
+});
+
+test('a joint title saves only the two finalists and their shared prize, and follows semi-final corrections', async t => {
+  const initial = { _semiDraw: ['maverick', 'jaiye-jaiye', 'coin', 'alpha'] };
+  for (const match of deriveTournament().matches.filter(match => match.round === 'league')) {
+    initial[match.id] = { homeId: match.home, awayId: match.away, home: 0, away: 0, status: 'final' };
+  }
+  for (const match of deriveTournament(initial).matches.filter(match => match.round === 'semi')) {
+    initial[match.id] = { homeId: match.home, awayId: match.away, home: 1, away: 0, status: 'final' };
+  }
+  const state = await localStore(t, { initial });
+  const final = { matchId: 'f1', status: 'joint-champions', homeId: 'maverick', awayId: 'coin' };
+  assert.equal((await save({ ...final, matchId: 's1', awayId: 'jaiye-jaiye' })).code, 400);
+  assert.equal((await save({ ...final, awayId: 'alpha' })).code, 409);
+  assert.equal((await save({ ...final, home: 0, away: 0 })).code, 400);
+  const response = await save(final);
+  assert.equal(response.code, 200);
+  assert.deepEqual(state.results, { ...initial, f1: { homeId: 'maverick', awayId: 'coin', status: 'joint-champions', prizeShared: true } });
+  assert.ok(isFinal(state.results.f1));
+  assert.equal(winnerOf(deriveTournament(state.results).matches.at(-1), state.results), null);
+  assert.equal((await save(final)).code, 200);
+  assert.equal(state.writes.length, 1);
+  const corrected = await save({ ...initial.s1, matchId: 's1', previous: initial.s1, home: 0, away: 1 });
+  assert.equal(corrected.code, 200);
+  assert.equal(corrected.body.results.f1, undefined);
 });

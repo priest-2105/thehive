@@ -69,9 +69,9 @@ export function AdminQueue({ tournament, onRecord, onSaveDraw }) {
   const allDone = matches.every(match => isFinal(results[match.id]));
   return <div className="screen-content"><div className="screen-title"><h1>Match queue</h1><p>{allDone ? 'All matches complete' : `${ready.length} matches ready for scoring`}</p></div>
     {ready.length > 0 && <div className="row-stack">{ready.map(match => <MatchRow key={match.id} match={match} results={results}
-      action={<button type="button" className="record-button" onClick={() => onRecord(match)}>{results[match.id] ? 'Update score' : 'Start scoring'} <Icon name="chevron" size={18} /></button>} />)}</div>}
+      action={<button type="button" className="record-button" onClick={() => onRecord(match)}>{match.round === 'final' ? 'Record final outcome' : results[match.id] ? 'Update score' : 'Start scoring'} <Icon name="chevron" size={18} /></button>} />)}</div>}
     {leagueComplete && <AdminDraw key={JSON.stringify([results._semiDraw, standings.map(row => [row.id, row.rank])])} results={results} standings={standings} onSave={onSaveDraw} />}
     {!leagueComplete && <p className="admin-waiting"><Icon name="lock" size={18} /> Semi-final pairings open when all seven league scores are final.</p>}
-    <RulesSummary />
+    <RulesSummary finalResult={results.f1} />
   </div>;
 }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Icon, MatchRow, RulesSummary, TeamMark, matchLabel, penaltyLabel, placeholder } from './match-ui.jsx';
-import { isFinal, teamById, teams, winnerOf } from './tournament.js';
+import { isFinal, isSharedTitle, teamById, teams, winnerOf } from './tournament.js';
 
 const publicTabs = ['fixtures', 'standings', 'teams', 'matches', 'bracket'];
 
@@ -42,7 +42,8 @@ export function FixturesScreen({ matches, results }) {
   return <div className="screen-content fixture-layout">
     <div className="fixture-intro"><div className="screen-title"><h1>Fixtures</h1><p>Friday, 4 December 2026 · Kickoff 5:00 PM</p></div>
       {next && <FeaturedMatch match={next} results={results} />}
-      <RulesSummary />
+      {isSharedTitle(results.f1) && <ChampionCard final={matches.find(match => match.id === 'f1')} results={results} />}
+      <RulesSummary finalResult={results.f1} />
     </div>
     <section className="schedule"><div className="schedule-heading"><h2>Match schedule</h2><TeamPicker selected={teamId} onChange={setTeamId} /></div>
       {['league', 'semi', 'final'].map(round => {
@@ -109,6 +110,7 @@ function teamStatus(teamId, fixtures, results, standings, leagueComplete) {
   if (live) return `Live · ${matchLabel(live)}`;
   const knockout = fixtures.filter(match => match.round !== 'league').at(-1);
   if (knockout) {
+    if (isSharedTitle(results[knockout.id])) return 'Joint champions';
     const winner = winnerOf(knockout, results);
     if (!winner) return matchLabel(knockout);
     if (knockout.round === 'final') return winner === teamId ? 'Champions' : 'Runners-up';
@@ -138,30 +140,38 @@ export function MatchesScreen({ matches, results }) {
   const live = matches.filter(match => results[match.id]?.status === 'live');
   const completed = matches.filter(match => isFinal(results[match.id])).reverse();
   return <div className="screen-content"><div className="screen-title"><h1>Matches</h1><p>{completed.length} of {matches.length} matches complete</p></div>
-    {[[live, 'Live now'], [completed, 'Full time']].map(([group, label]) => group.length > 0 && <section key={label} className="fixture-group"><h2>{label}</h2><div className="row-stack">{group.map(match => <MatchRow key={match.id} match={match} results={results} />)}</div></section>)}
+    {[[live, 'Live now'], [completed, 'Results']].map(([group, label]) => group.length > 0 && <section key={label} className="fixture-group"><h2>{label}</h2><div className="row-stack">{group.map(match => <MatchRow key={match.id} match={match} results={results} />)}</div></section>)}
     {!live.length && !completed.length && <div className="empty-state"><div className="empty-icon"><Icon name="matches" size={32} /></div><h2>No scores yet</h2><p>Live scores appear here once scoring starts.</p><a className="text-button" href="#fixtures">View fixtures</a></div>}
   </div>;
 }
 
 function BracketCard({ match, results }) {
   const result = results[match.id], winner = winnerOf(match, results);
-  return <div className="bracket-card"><div className="bracket-card-label">{matchLabel(match)}{result && (isFinal(result) ? ' · Full time' : ' · Live')}</div>
+  const shared = isSharedTitle(result);
+  return <div className="bracket-card"><div className="bracket-card-label">{matchLabel(match)}{result && (shared ? ' · Title shared' : isFinal(result) ? ' · Full time' : ' · Live')}</div>
     {['home', 'away'].map(side => <div className={`bracket-team ${winner && winner === match[side] ? 'is-winner' : ''}`} key={side}>
-      <span>{teamById[match[side]]?.short || placeholder(match, side)}</span><strong>{result ? result[side] : '–'}</strong>
+      <span>{teamById[match[side]]?.short || placeholder(match, side)}</span>{!shared && <strong>{result ? result[side] : '–'}</strong>}
     </div>)}
-    {isFinal(result) && result.home === result.away && <small className="bracket-penalties">{penaltyLabel(result)}</small>}
+    {!shared && isFinal(result) && result.home === result.away && <small className="bracket-penalties">{penaltyLabel(result)}</small>}
   </div>;
+}
+
+function ChampionCard({ final, results }) {
+  if (isSharedTitle(results.f1)) return <div className="champion-card">
+    <span>Joint champions</span><strong>{teamById[final.home].name} &amp; {teamById[final.away].name}</strong><small>Prize shared</small>
+  </div>;
+  const champion = winnerOf(final, results);
+  return <div className="champion-card"><span>Champion</span><strong>{champion ? teamById[champion].name : 'To be decided'}</strong></div>;
 }
 
 export function BracketScreen({ matches, results, admin = false }) {
   const final = matches.find(match => match.round === 'final');
-  const champion = winnerOf(final, results);
   return <div className="screen-content"><div className="screen-title"><h1>Bracket</h1><p>The top four league teams meet in the semi-finals.</p></div>
     {!results._semiDraw && <div className="bracket-status">Semi-final pairings await confirmation.{!admin && <a className="text-button" href="#standings">View standings <Icon name="chevron" size={15} /></a>}</div>}
     <div className="bracket-flow"><div className="bracket-pair">{matches.filter(match => match.round === 'semi').map(match => <BracketCard key={match.id} match={match} results={results} />)}</div>
       <div className="branch-connector" aria-hidden="true"><span /></div>
       <section className="bracket-final"><BracketCard match={final} results={results} /></section>
-      <div className="champion-card"><span>Champion</span><strong>{champion ? teamById[champion].name : 'To be decided'}</strong></div>
+      <ChampionCard final={final} results={results} />
     </div>
   </div>;
 }

@@ -27,9 +27,13 @@ export function isFinal(result) {
   return Boolean(result && result.status !== 'live');
 }
 
+export function isSharedTitle(result) {
+  return result?.status === 'joint-champions';
+}
+
 export function winnerOf(match, results) {
   const result = match && results[match.id];
-  if (!isFinal(result) || !match.home || !match.away) return null;
+  if (!isFinal(result) || isSharedTitle(result) || !match.home || !match.away) return null;
   if (result.home > result.away) return match.home;
   if (result.away > result.home) return match.away;
   if (match.round === 'league') return null;
@@ -80,6 +84,7 @@ export function deriveTournament(input = {}) {
   function addMatch(match) {
     matches.push(match);
     const saved = input[match.id];
+    if (isSharedTitle(saved) && match.round !== 'final') return match;
     if (match.home && match.away && saved?.homeId === match.home && saved.awayId === match.away) results[match.id] = saved;
     return match;
   }

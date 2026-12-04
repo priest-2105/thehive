@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { competitionId, deriveTournament, isFinal, roundNames, teamById, winnerOf } from './tournament.js';
+import { competitionId, deriveTournament, isFinal, isSharedTitle, roundNames, teamById, winnerOf } from './tournament.js';
 import { changeTimer, freshTimer, phaseDuration, phaseLabel, timerSnapshot } from './timer.js';
 import { readTimer, saveTimer, storageKeys } from './local-state.js';
 
@@ -102,6 +102,7 @@ function ScoreField({ label, value, onChange }) {
 }
 
 function ScoreSheet({ match, existing, onClose, onSave }) {
+  const [shared, setShared] = useState(isSharedTitle(existing));
   const [home, setHome] = useState(existing?.home ?? 0), [away, setAway] = useState(existing?.away ?? 0);
   const [penaltyHome, setPenaltyHome] = useState(existing?.penaltyHome ?? ''), [penaltyAway, setPenaltyAway] = useState(existing?.penaltyAway ?? '');
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -112,15 +113,20 @@ function ScoreSheet({ match, existing, onClose, onSave }) {
     element.showModal();
     return () => element.close();
   }, []);
+  async function saveOutcome(outcome) {
+    setBusy(true); setError('');
+    try { await onSave({ matchId: match.id, previous: existing, homeId: match.home, awayId: match.away, ...outcome }); onClose(); }
+    catch (cause) { setError(cause.message); setBusy(false); }
+  }
   async function submit(event) {
-    event.preventDefault(); const h = Number(home), a = Number(away);
+    event.preventDefault();
+    if (shared) return saveOutcome({ status: 'joint-champions' });
+    const h = Number(home), a = Number(away);
     const status = event.nativeEvent.submitter?.value === 'final' ? 'final' : 'live';
     if (home === '' || away === '' || !Number.isInteger(h) || !Number.isInteger(a) || h < 0 || a < 0 || h > 99 || a > 99) return setError('Enter a score from 0 to 99 for each team.');
     const ph = Number(penaltyHome), pa = Number(penaltyAway);
     if (status === 'final' && tied && (penaltyHome === '' || penaltyAway === '' || ![ph, pa].every(score => Number.isInteger(score) && score >= 0 && score <= 99) || ph === pa)) return setError('Enter different penalty goal totals for both teams.');
-    setBusy(true); setError('');
-    try { await onSave({ matchId: match.id, previous: existing, homeId: match.home, awayId: match.away, home: h, away: a, status, penaltyHome: status === 'final' && tied ? ph : null, penaltyAway: status === 'final' && tied ? pa : null }); onClose(); }
-    catch (cause) { setError(cause.message); setBusy(false); }
+    await saveOutcome({ home: h, away: a, status, penaltyHome: status === 'final' && tied ? ph : null, penaltyAway: status === 'final' && tied ? pa : null });
   }
   const sides = [
     { id: match.home, value: home, set: setHome, penalties: penaltyHome, setPenalties: setPenaltyHome },
@@ -133,15 +139,20 @@ function ScoreSheet({ match, existing, onClose, onSave }) {
     onClick={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
     <section className="score-sheet"><div className="sheet-grip" />
       <div className="sheet-heading"><div><small>{roundNames[match.round]} {match.number}</small>
-        <h2 id="sheet-title">{finalScore ? 'Edit final score' : existing ? 'Update live score' : 'Start scoring'}</h2></div>
+        <h2 id="sheet-title">{match.round === 'final' ? 'Final outcome' : finalScore ? 'Edit final score' : existing ? 'Update live score' : 'Start scoring'}</h2></div>
         <button type="button" className="icon-button" disabled={busy} aria-label="Close" onClick={onClose}><Icon name="close" size={22} /></button>
       </div>
       <form onSubmit={submit}>
-        <div className="sheet-scores">{sides.map((side, index) => <React.Fragment key={side.id}>
+        {match.round === 'final' && <label className="timer-picker">Outcome
+          <select aria-label="Outcome" value={shared ? 'shared' : 'score'} disabled={busy} onChange={event => { setShared(event.target.value === 'shared'); setError(''); }}>
+            <option value="score">Match score</option><option value="shared">Joint champions · Prize shared</option>
+          </select>
+        </label>}
+        {shared ? <p>{teamById[match.home].name} and {teamById[match.away].name} will be recorded as joint champions who shared the prize.</p> : <div className="sheet-scores">{sides.map((side, index) => <React.Fragment key={side.id}>
           {index === 1 && <span className="sheet-vs" aria-hidden="true">:</span>}
           <ScoreField label={teamById[side.id].short} value={side.value} onChange={value => { setError(''); side.set(value); }} />
-        </React.Fragment>)}</div>
-        {tied && <fieldset className="penalty-choice"><legend>Penalty shootout, if marking full time</legend>
+        </React.Fragment>)}</div>}
+        {!shared && tied && <fieldset className="penalty-choice"><legend>Penalty shootout, if marking full time</legend>
           <div className="penalty-scores">{sides.map(side => <label key={side.id}><span>{teamById[side.id].short}</span>
             <input type="number" min="0" max="99" inputMode="numeric" placeholder="0" aria-label={`${teamById[side.id].short} penalty goals`}
               value={side.penalties} onChange={event => { setError(''); side.setPenalties(event.target.value); }} />
@@ -149,11 +160,12 @@ function ScoreSheet({ match, existing, onClose, onSave }) {
         </fieldset>}
         {finalScore && <p className="sheet-note">A correction can change qualification and clear results for affected knockout matches.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
+        {shared ? <button className="primary-button" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Confirm joint champions'}</button> :
         <div className="score-actions">{buttons.map(status => <button key={status} type="submit" value={status}
           className={status === 'final' ? 'primary-button' : 'secondary-button'} disabled={busy}>
           {status === 'final' ? (busy ? 'Saving…' : finalScore ? 'Save final correction' : 'Mark full time')
             : finalScore ? 'Reopen as live' : existing ? 'Update live score' : 'Save live score'}
-        </button>)}</div>
+        </button>)}</div>}
       </form>
     </section>
   </dialog>;
@@ -176,11 +188,11 @@ export default function App() {
   const [editing, setEditing] = useState(null);
   const tournament = useMemo(() => deriveTournament(results), [results]);
   const { matches, standings } = tournament;
-  const championId = winnerOf(matches.find(match => match.id === 'f1'), results);
+  const championship = isSharedTitle(results.f1) ? 'joint-champions' : winnerOf(matches.find(match => match.id === 'f1'), results);
 
   useEffect(() => {
-    if (loaded && championId) celebrateChampion();
-  }, [loaded, championId]);
+    if (loaded && championship) celebrateChampion();
+  }, [loaded, championship]);
 
   useEffect(() => {
     if (window.location.pathname === '/timer') window.history.replaceState(null, '', '/admin/timer');
@@ -261,7 +273,7 @@ export default function App() {
 
   if (!loaded && adminRoute) return <div className="app-loading">Loading tournament…</div>;
   if (adminRoute && !authed) return <LoginScreen onLogin={login} />;
-  if (adminRoute) return <div className={`app-shell admin-shell ${championId ? 'has-champion' : ''}`}>
+  if (adminRoute) return <div className={`app-shell admin-shell ${championship ? 'has-champion' : ''}`}>
     <AppHeader admin right={<button type="button" className="header-action" onClick={logout} aria-label="Sign out"><Icon name="logout" size={21} /></button>} />
     {connectionError && <div className="connection-banner" role="status">{connectionError}</div>}
     <main className="app-main" id="main">
@@ -271,12 +283,12 @@ export default function App() {
       {adminTab === 'bracket' && <BracketScreen {...tournament} admin />}
       {adminTab === 'timer' && <TimerScreen timer={timer} matches={matches} results={results} admin onAction={controlTimer} />}
     </main>
-    {championId && <CelebrateButton />}
+    {championship && <CelebrateButton />}
     <BottomNav admin selected={adminTab} onSelect={selectAdmin} items={['queue', 'results', 'standings', 'bracket', 'timer']} />
     {editing && <ScoreSheet key={editing.match.id} match={editing.match} existing={editing.previous} onClose={() => setEditing(null)} onSave={body => save('/results', body)} />}
   </div>;
 
-  return <div className={`app-shell public-shell ${championId ? 'has-champion' : ''}`}>
+  return <div className={`app-shell public-shell ${championship ? 'has-champion' : ''}`}>
     <AppHeader right={<a className="admin-link" href="/admin"><Icon name="lock" size={15} /> Admin</a>} />
     {connectionError && <div className="connection-banner" role="status">{connectionError}</div>}
     <main className="app-main" id="main">
@@ -288,7 +300,7 @@ export default function App() {
         {route.tab === 'bracket' && <BracketScreen {...tournament} />}
       </>}
     </main>
-    {championId && <CelebrateButton />}
+    {championship && <CelebrateButton />}
     <BottomNav selected={route.tab} items={['fixtures', 'standings', 'teams', 'matches', 'bracket']} />
   </div>;
 }

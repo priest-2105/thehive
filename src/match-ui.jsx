@@ -1,5 +1,5 @@
 import React from 'react';
-import { isFinal, roundNames, teamById, winnerOf } from './tournament.js';
+import { isFinal, isSharedTitle, roundNames, teamById, winnerOf } from './tournament.js';
 
 export function Icon({ name, size = 22 }) {
   const paths = {
@@ -46,13 +46,14 @@ export function penaltyLabel(result) {
 export function MatchRow({ match, results, action }) {
   const result = results[match.id];
   const winner = winnerOf(match, results);
-  const state = isFinal(result) ? 'Full time' : result ? 'Live' : match.home && match.away ? 'Upcoming' : 'To be decided';
+  const shared = isSharedTitle(result);
+  const state = shared ? 'Joint champions' : isFinal(result) ? 'Full time' : result ? 'Live' : match.home && match.away ? 'Upcoming' : 'To be decided';
   return <article className="match-row">
     <div className="match-row-top"><span>{matchLabel(match)}</span><span className={`match-state ${result?.status === 'live' ? 'is-live' : ''}`}>{state}</span></div>
     <div className="match-row-main">
       {['home', 'score', 'away'].map(side => {
         if (side === 'score') return <div key={side} className="match-result">
-          {result ? <><strong>{result.home} – {result.away}</strong>{isFinal(result) && winner && result.home === result.away && <small>{penaltyLabel(result)}</small>}</> : <span>vs</span>}
+          {shared ? <small>Prize shared</small> : result ? <><strong>{result.home} – {result.away}</strong>{isFinal(result) && winner && result.home === result.away && <small>{penaltyLabel(result)}</small>}</> : <span>vs</span>}
         </div>;
         const team = teamById[match[side]];
         return <div key={side} className={`match-side ${side} ${winner && winner === match[side] ? 'is-winner' : ''}`}>
@@ -64,13 +65,13 @@ export function MatchRow({ match, results, action }) {
   </article>;
 }
 
-export function RulesSummary() {
+export function RulesSummary({ finalResult }) {
   return <details className="rules-summary"><summary>Competition rules & prizes <Icon name="chevron" size={18} /></summary>
     <div className="rules-body">
       <p><strong>Format.</strong> Seven teams share one table. Each plays two league matches. The top four qualify for the semi-finals, and the winners meet in the final.</p>
       <p><strong>Match time.</strong> Two seven-minute halves. The opening match kicks off at 5:00 PM on Friday, 4 December.</p>
       <p><strong>Discipline.</strong> A yellow card carries a ₦1,000 fine and a red card ₦1,500. Unpaid fines or violent conduct can cost a team points.</p>
-      <p><strong>Prizes.</strong> Winners receive ₦80,000, runners-up ₦50,000, and best player ₦10,000.</p>
+      <p><strong>Prizes.</strong> {isSharedTitle(finalResult) ? 'The joint champions shared the first- and second-place prize pool. The best-player prize is ₦10,000.' : 'Winners receive ₦80,000, runners-up ₦50,000, and best player ₦10,000.'}</p>
     </div>
   </details>;
 }

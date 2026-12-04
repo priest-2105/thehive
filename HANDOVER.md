@@ -6,6 +6,8 @@ The public app shows fixtures, standings, teams, live scores and the knockout br
 
 Each of the seven teams plays two league matches. A win earns three points and a draw earns one. The table breaks ties by goal difference and then goals scored. Once all seven matches finish, confirm the top-four semi-final pairings in the queue. The organiser decides any unresolved tie at the qualification cutoff. A tied knockout score requires a shootout tally.
 
+The organiser confirmed that Maverick FC and Coin FC were declared joint champions and shared the prize. To record that decision, open **Queue → Record final outcome**, choose **Joint champions · Prize shared**, then **Confirm joint champions**. Once saved, `f1` holds the finalist IDs, `status: "joint-champions"` and `prizeShared: true`. The app shows both champions and omits the score and individual payouts. A correction that changes a finalist clears the declaration.
+
 Point deductions are managed under **Standings**. The seven-minute match clock is local to the admin browser. Changes to shared scores reach other devices on their next refresh.
 
 ## Score-save incident · 4 December 2026
