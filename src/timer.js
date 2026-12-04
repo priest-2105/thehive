@@ -1,11 +1,11 @@
 export const phaseDuration = (round, phase) => {
   if (phase === 'break') return 2 * 60 * 1000;
-  return (round === 'quarter' ? 10 : 8) * 60 * 1000;
+  return 7 * 60 * 1000;
 };
 
 export const phaseLabel = { first: 'First half', break: 'Half-time', second: 'Second half' };
 
-export function freshTimer(matchId = null, round = 'quarter') {
+export function freshTimer(matchId = null, round = 'league') {
   return { matchId, round, phase: 'first', status: 'ready', remainingMs: phaseDuration(round, 'first'), deadline: null };
 }
 
@@ -29,6 +29,6 @@ export function changeTimer(timer, action, now = Date.now(), value) {
     const phase = current.phase === 'first' ? 'break' : 'second';
     return { ...current, phase, status: 'ready', remainingMs: phaseDuration(current.round, phase), deadline: null };
   }
-  if (action === 'reset' && current.matchId) return freshTimer(current.matchId, current.round);
+  if (action === 'reset' && current.matchId) return { ...current, ...freshTimer(current.matchId, current.round) };
   throw new Error('This timer action is unavailable in the current state.');
 }

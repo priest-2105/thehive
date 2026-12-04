@@ -1,9 +1,9 @@
-import { deriveTournament } from './tournament.js';
+import { competitionId, deriveTournament } from './tournament.js';
 import { freshTimer, timerSnapshot } from './timer.js';
 
 export const storageKeys = {
-  results: 'thehive-results-v1',
-  timer: 'thehive-timer-v1',
+  results: `${competitionId}-results`,
+  timer: `${competitionId}-timer`,
   password: 'thehive-admin-password-v1',
   session: 'thehive-admin-session-v1'
 };

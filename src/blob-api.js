@@ -1,8 +1,8 @@
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { get, put } from '@vercel/blob';
-import { deriveTournament } from './tournament.js';
+import { competitionId, deriveTournament } from './tournament.js';
 
-const path = 'thehive-results.json';
+const path = `${competitionId}/results.json`;
 const cookieName = 'hive_session';
 const sessionMs = 12 * 60 * 60 * 1000;
 
@@ -49,6 +49,11 @@ export function requireAdmin(req, res) {
   reply(res, 401, { error: 'Sign in to manage results.' });
   return false;
 }
+export function currentCompetition(req, res) {
+  if (req.body?.competitionId === competitionId) return true;
+  reply(res, 409, { error: 'Reload the app to manage the current competition.' });
+  return false;
+}
 export async function readResults() {
   configured();
   const file = await get(path, { access: 'private', useCache: false });
@@ -58,7 +63,7 @@ export async function readResults() {
 }
 export async function writeResults(results, etag) {
   await put(path, JSON.stringify({ results, updatedAt: new Date().toISOString() }), {
-    access: 'private', allowOverwrite: true, ...(etag ? { ifMatch: etag } : {}), contentType: 'application/json', cacheControlMaxAge: 60
+    access: 'private', ...(etag ? { ifMatch: etag } : {}), contentType: 'application/json', cacheControlMaxAge: 60
   });
 }
 export async function handle(res, task) {
